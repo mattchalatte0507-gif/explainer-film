@@ -17,6 +17,13 @@
   },
   "homepage": "https://github.com/mattchalatte0507-gif/explainer-film#readme",
   "dependencies": {
+    "@fontsource/baloo-2": "^5.3.1",
+    "@fontsource/be-vietnam-pro": "^5.3.1",
+    "@fontsource/bungee": "^5.3.1",
+    "@fontsource/coiny": "^5.3.1",
+    "@fontsource/mali": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "gsap": "^3.15.1",
     "seek2mp4": "^0.2.9",
     "three": "^0.187.0"
   }

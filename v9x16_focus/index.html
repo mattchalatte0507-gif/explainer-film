@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>Vì sao bạn mất tập trung vì xem nội dung ngắn? (9:16 Studio)</title>
+  <link rel="stylesheet" href="../node_modules/@fontsource/baloo-2/700.css" />
+  <link rel="stylesheet" href="../node_modules/@fontsource/baloo-2/800.css" />
+  <link rel="stylesheet" href="../node_modules/@fontsource/nunito/700.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1080px; height: 1920px;
+      overflow: hidden; background: #0B122B;
+      font-family: "Nunito", sans-serif;
+    }
+    #stage {
+      position: absolute; inset: 0;
+      width: 1080px; height: 1920px;
+      display: block; z-index: 1;
+    }
+    #motion-layer {
+      position: absolute; inset: 0;
+      width: 1080px; height: 1920px;
+      z-index: 2; pointer-events: none;
+      overflow: hidden;
+    }
+
+    /* HyperFrames Masked Kinetic Typography (generous top headroom for Vietnamese stacked diacritics!) */
+    .hf-phrase {
+      position: absolute; left: 60px; width: 960px;
+      display: flex; flex-wrap: wrap;
+      justify-content: center; align-items: center;
+      gap: 4px 18px;
+      opacity: 0;
+    }
+    .hf-mask {
+      overflow: hidden;
+      display: inline-block;
+      padding: 24px 6px 8px 6px;
+      margin-top: -18px;
+    }
+    .hf-w {
+      display: inline-block;
+      font-family: "Baloo 2", sans-serif;
+      font-weight: 800;
+      line-height: 1.35;
+      text-shadow: 0 8px 28px rgba(6, 10, 26, 0.72);
+      will-change: transform, opacity;
+    }
+
+    /* Clean Liquid-Glass Counter Chip (strictly expo.out — NO bounce on UI!) */
+    .hf-chip {
+      position: absolute;
+      background: rgba(11, 18, 43, 0.74);
+      backdrop-filter: blur(14px);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      border-radius: 26px;
+      padding: 16px 32px;
+      display: flex; flex-direction: column; align-items: center;
+      box-shadow: 0 18px 46px rgba(4, 8, 22, 0.50);
+      opacity: 0;
+    }
+    .hf-chip-lbl {
+      font-family: "Nunito", sans-serif;
+      font-size: 22px; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      color: #CBD5E1;
+    }
+    .hf-chip-val {
+      font-family: "Baloo 2", sans-serif;
+      font-size: 68px; font-weight: 800; line-height: 1.05;
+      margin-top: 2px;
+    }
+
+    #hf-svg {
+      position: absolute; inset: 0;
+      width: 1080px; height: 1920px;
+      overflow: visible;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1080" height="1920"></canvas>
+  <div id="motion-layer">
+    <svg id="hf-svg" viewBox="0 0 1080 1920"></svg>
+  </div>
+  <script src="../node_modules/gsap/dist/gsap.min.js"></script>
+  <script src="engine_focus.js"></script>
+  <script src="motion_focus.js"></script>
+</body>
+</html>
