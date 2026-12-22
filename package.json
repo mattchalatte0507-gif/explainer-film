@@ -17,6 +17,7 @@
   },
   "homepage": "https://github.com/mattchalatte0507-gif/explainer-film#readme",
   "dependencies": {
+    "seek2mp4": "^0.2.9",
     "three": "^0.187.0"
   }
 }

@@ -976,8 +976,7 @@ async function init() {
   offPrev.width = W; offPrev.height = H;
   const ctxPrev = offPrev.getContext('2d');
 
-  function renderAtFrame(fIdx) {
-    const t = fIdx / tl.fps;
+  function renderAtTime(t) {
     let cIdx = tl.cuts.findIndex(c => t >= c.start && t < c.end);
     if (cIdx < 0) cIdx = tl.cuts.length - 1;
     const cut = tl.cuts[cIdx];
@@ -1039,10 +1038,12 @@ async function init() {
     drawCaptions(ctx, t, tl.captions);
   }
 
+  const renderAtFrame = fIdx => renderAtTime(fIdx / tl.fps);
   window.__TIMELINE__ = tl;
   window.__renderFrame = renderAtFrame;
-  renderAtFrame(0);
+  window.seek = renderAtTime;
+  renderAtTime(0);
   window.__READY__ = true;
 }
 
-init();
+window.ready = init();

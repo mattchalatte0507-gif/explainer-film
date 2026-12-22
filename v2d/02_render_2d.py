@@ -328,11 +328,67 @@ def run_full_render(tl: dict, port: int, workers: int, theme: str = "dark"):
     print(probe.stdout.strip())
 
 
+def run_seek2mp4_render(tl: dict, port: int, workers: int, theme: str = "dark", subframes: int = 1):
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    seek_bin = REPO_ROOT / "node_modules/.bin/seek2mp4"
+    if not seek_bin.exists():
+        raise FileNotFoundError(f"seek2mp4 not found at {seek_bin}.")
+
+    out_names = {
+        "dark": "mixue_2d_fhd_30s.mp4",
+        "bright": "mixue_2d_brand_30s.mp4",
+        "mixue": "mixue_2d_original_30s.mp4",
+    }
+    out_mp4 = OUT_DIR / out_names.get(theme, f"mixue_2d_{theme}_30s.mp4")
+    audio_wav = BUILD_DIR / ("audio_2d_bright.wav" if theme in ("bright", "mixue") and (BUILD_DIR / "audio_2d_bright.wav").exists() else "audio_2d.wav")
+    m4a_path = audio_wav.with_suffix(".m4a")
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-i", str(audio_wav), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", str(m4a_path)],
+        check=True,
+    )
+
+    url = f"http://127.0.0.1:{port}/v2d/index.html"
+    if theme != "dark":
+        url += f"?theme={theme}"
+    cmd = [
+        str(seek_bin),
+        "render",
+        url,
+        "-o",
+        str(out_mp4),
+        "--width",
+        str(tl["width"]),
+        "--height",
+        str(tl["height"]),
+        "--fps",
+        str(tl["fps"]),
+        "--duration",
+        str(tl["duration"]),
+        "--audio",
+        str(m4a_path),
+        "--workers",
+        str(workers),
+        "--segment-seconds",
+        "auto",
+    ]
+    if subframes > 1:
+        cmd.extend(["--subframes", str(subframes)])
+
+    t0 = time.time()
+    print(f"[seek2mp4] Rendering {tl['total_frames']} Full HD frames ({tl['width']}x{tl['height']} @ {tl['fps']}fps, theme={theme}, workers={workers})...")
+    subprocess.run(cmd, check=True)
+    elapsed = time.time() - t0
+    size_mb = out_mp4.stat().st_size / (1024 * 1024)
+    print(f"[seek2mp4] DONE in {elapsed:.1f}s ({tl['total_frames'] / elapsed:.1f} eff. fps) -> {out_mp4} ({size_mb:.2f} MB)")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--preview", action="store_true", help="Render 12-cut preview contact sheet & Full HD stills")
-    parser.add_argument("--workers", type=int, default=4, help="Parallel Chrome worker count for full render")
+    parser.add_argument("--workers", type=int, default=4, help="Parallel worker count for full render")
     parser.add_argument("--theme", type=str, default="dark", choices=["dark", "bright", "mixue"], help="Visual color theme")
+    parser.add_argument("--backend", type=str, default="auto", choices=["auto", "seek2mp4", "playwright"])
+    parser.add_argument("--subframes", type=int, default=1, help="Real motion blur subframes for seek2mp4")
     args = parser.parse_args()
 
     tl = json.loads(TIMELINE_PATH.read_text())
@@ -341,7 +397,11 @@ def main():
         if args.preview:
             run_preview(tl, port, args.theme)
         else:
-            run_full_render(tl, port, args.workers, args.theme)
+            use_seek = args.backend == "seek2mp4" or (args.backend == "auto" and (REPO_ROOT / "node_modules/.bin/seek2mp4").exists())
+            if use_seek:
+                run_seek2mp4_render(tl, port, args.workers, args.theme, args.subframes)
+            else:
+                run_full_render(tl, port, args.workers, args.theme)
     finally:
         srv.shutdown()
 

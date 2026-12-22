@@ -230,10 +230,63 @@ def run_full_render(tl: dict, port: int, workers: int):
     print(probe.stdout.strip())
 
 
+def run_seek2mp4_render(tl: dict, port: int, workers: int, subframes: int = 1):
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    seek_bin = REPO_ROOT / "node_modules/.bin/seek2mp4"
+    if not seek_bin.exists():
+        raise FileNotFoundError(f"seek2mp4 not found at {seek_bin}. Run `npm install seek2mp4 && ./node_modules/.bin/seek2mp4 setup`.")
+
+    m4a_path = BUILD_DIR / "audio_12h_hai.m4a"
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-i", str(AUDIO_PATH), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", str(m4a_path)],
+        check=True,
+    )
+
+    url = f"http://127.0.0.1:{port}/v2d_12h/index.html"
+    cmd = [
+        str(seek_bin),
+        "render",
+        url,
+        "-o",
+        str(OUT_MP4),
+        "--width",
+        str(tl["width"]),
+        "--height",
+        str(tl["height"]),
+        "--fps",
+        str(tl["fps"]),
+        "--duration",
+        str(tl["duration"]),
+        "--audio",
+        str(m4a_path),
+        "--workers",
+        str(workers),
+        "--segment-seconds",
+        "auto",
+    ]
+    if subframes > 1:
+        cmd.extend(["--subframes", str(subframes)])
+
+    t0 = time.time()
+    print(f"[seek2mp4] Rendering {tl['total_frames']} Full HD frames ({tl['width']}x{tl['height']} @ {tl['fps']}fps, workers={workers}, subframes={subframes})...")
+    subprocess.run(cmd, check=True)
+    elapsed = time.time() - t0
+    size_mb = OUT_MP4.stat().st_size / (1024 * 1024)
+    print(f"[seek2mp4] DONE in {elapsed:.1f}s ({tl['total_frames'] / elapsed:.1f} eff. fps) -> {OUT_MP4} ({size_mb:.2f} MB)")
+
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration,size:stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels", "-of", "default=noprint_wrappers=1", str(OUT_MP4)],
+        capture_output=True, text=True, check=True,
+    )
+    print(probe.stdout.strip())
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--preview", action="store_true")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--backend", type=str, default="auto", choices=["auto", "seek2mp4", "playwright"])
+    parser.add_argument("--subframes", type=int, default=1, help="Real motion blur subframes for seek2mp4 (e.g. 4 or 8)")
     args = parser.parse_args()
 
     tl = json.loads(TIMELINE_PATH.read_text())
@@ -242,7 +295,11 @@ def main():
         if args.preview:
             run_preview(tl, port)
         else:
-            run_full_render(tl, port, args.workers)
+            use_seek = args.backend == "seek2mp4" or (args.backend == "auto" and (REPO_ROOT / "node_modules/.bin/seek2mp4").exists())
+            if use_seek:
+                run_seek2mp4_render(tl, port, args.workers, args.subframes)
+            else:
+                run_full_render(tl, port, args.workers)
     finally:
         srv.shutdown()
 

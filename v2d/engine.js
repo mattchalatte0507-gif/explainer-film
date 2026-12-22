@@ -2010,8 +2010,9 @@ async function init() {
 
   window.__TIMELINE__ = tl;
   window.__renderFrame = renderAtFrame;
+  window.seek = t => renderAtFrame(t * tl.fps);
   renderAtFrame(0);
   window.__READY__ = true;
 }
 
-init();
+window.ready = init();
