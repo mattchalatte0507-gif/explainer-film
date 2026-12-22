@@ -1,0 +1,22 @@
+{
+  "name": "explainer-film",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mattchalatte0507-gif/explainer-film.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/mattchalatte0507-gif/explainer-film/issues"
+  },
+  "homepage": "https://github.com/mattchalatte0507-gif/explainer-film#readme",
+  "dependencies": {
+    "three": "^0.187.0"
+  }
+}

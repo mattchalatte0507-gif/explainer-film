@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=720, height=1280, initial-scale=1.0" />
+<title>Mixue 3D Miniature Diorama Explainer</title>
+<style>
+  @font-face {
+    font-family: 'Be Vietnam Pro';
+    src: url('/assets/fonts/BeVietnamPro-Medium.ttf') format('truetype');
+    font-weight: 500;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: 'Be Vietnam Pro';
+    src: url('/assets/fonts/BeVietnamPro-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: 'Be Vietnam Pro';
+    src: url('/assets/fonts/BeVietnamPro-ExtraBold.ttf') format('truetype');
+    font-weight: 800;
+    font-style: normal;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 720px;
+    height: 1280px;
+    overflow: hidden;
+    background: #0f0a07;
+    font-family: 'Be Vietnam Pro', sans-serif;
+  }
+  #stage {
+    position: relative;
+    width: 720px;
+    height: 1280px;
+    overflow: hidden;
+  }
+  #gl {
+    position: absolute;
+    inset: 0;
+    width: 720px;
+    height: 1280px;
+    display: block;
+  }
+  /* Subtle warm tilt-shift vignette & top/bottom editorial shade */
+  #vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 85% 65% at 50% 48%, rgba(0,0,0,0) 46%, rgba(8,5,3,0.58) 100%),
+      linear-gradient(180deg, rgba(10,6,4,0.48) 0%, rgba(10,6,4,0) 24%, rgba(10,6,4,0) 76%, rgba(10,6,4,0.68) 100%);
+  }
+  /* Whip-pan / impact motion-blur overlay helper */
+  #fx-flash {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle at 50% 50%, rgba(255,210,145,0.45), rgba(255,180,95,0));
+    opacity: 0;
+  }
+  #hud {
+    position: absolute;
+    inset: 0;
+    width: 720px;
+    height: 1280px;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl" width="720" height="1280"></canvas>
+  <div id="vignette"></div>
+  <div id="fx-flash"></div>
+  <canvas id="hud" width="720" height="1280"></canvas>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "/node_modules/three/build/three.module.js"
+  }
+}
+</script>
+<script type="module" src="/scene/diorama.js"></script>
+</body>
+</html>

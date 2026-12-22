@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+
+# Generated audio/video build artifacts & large binaries
+build/
+**/build/
+output/
+*.mp4
+*.wav
+*.mp3
+*.gif
+*.blend
+*.blend1
+blender/frames*/
+blender/stills*/
+blender/fhd*/
+blender/anim/
+blender/out/
+blender/out_fhd/

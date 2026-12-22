@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""
+Full HD 1080x1920 @ 30fps Renderer for "Nếu 1 ngày chỉ còn 12 tiếng?" (Comedy 45s).
+
+Modes:
+  python3 v2d_12h/02_render_12h.py --preview
+  python3 v2d_12h/02_render_12h.py --workers 4
+"""
+import argparse
+import base64
+import functools
+import http.server
+import io
+import json
+import socketserver
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFont
+
+REPO_ROOT = Path("/home/antigravity/mattchalatte0507-gif/explainer-film")
+DIR = REPO_ROOT / "v2d_12h"
+BUILD_DIR = DIR / "build"
+OUT_DIR = REPO_ROOT / "output"
+TIMELINE_PATH = BUILD_DIR / "timeline_12h_hai.json"
+AUDIO_PATH = BUILD_DIR / "audio_12h_hai.wav"
+OUT_MP4 = OUT_DIR / "ngay_12h_hai_45s.mp4"
+CHROME_PATH = "/usr/bin/google-chrome"
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+    def do_GET(self):
+        if self.path == "/favicon.ico":
+            self.send_response(204)
+            self.end_headers()
+            return
+        super().do_GET()
+
+
+class ReusableTCPServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+def start_static_server(root: Path):
+    handler = functools.partial(QuietHandler, directory=str(root))
+    srv = ReusableTCPServer(("127.0.0.1", 0), handler)
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    return srv, port
+
+
+def open_stage(pw, port: int):
+    browser = pw.chromium.launch(
+        executable_path=CHROME_PATH,
+        headless=True,
+        args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--font-render-hinting=none"],
+    )
+    context = browser.new_context(viewport={"width": 1080, "height": 1920}, device_scale_factor=1)
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(f"PAGEERROR: {exc}"))
+    page.on("console", lambda msg: errors.append(f"CONSOLE_{msg.type.upper()}: {msg.text}") if msg.type == "error" else None)
+    page.goto(f"http://127.0.0.1:{port}/v2d_12h/index.html", wait_until="networkidle")
+    page.wait_for_function("() => window.__READY__ === true", timeout=20000)
+    return browser, context, page, errors
+
+
+def run_preview(tl: dict, port: int):
+    from playwright.sync_api import sync_playwright
+
+    cuts = tl["cuts"]
+    fps = tl["fps"]
+    total_frames = tl["total_frames"]
+
+    # Render ALL cuts so we visually verify 100% of frames!
+    pick_indices = list(range(len(cuts)))
+
+    tiles = []
+    hero_stills = {
+        2: BUILD_DIR / "fhd_12h_01_shock.png",
+        6: BUILD_DIR / "fhd_12h_02_pho.png",
+        13: BUILD_DIR / "fhd_12h_03_wallet.png",
+        24: BUILD_DIR / "fhd_12h_04_hug24h.png",
+    }
+
+    t0 = time.time()
+    with sync_playwright() as pw:
+        browser, context, page, errors = open_stage(pw, port)
+        for ci in pick_indices:
+            c = cuts[ci]
+            sample_t = c["start"] + (c["end"] - c["start"]) * 0.65
+            f_idx = min(total_frames - 1, max(0, int(round(sample_t * fps))))
+            b64 = page.evaluate(
+                """(f) => {
+                    window.__renderFrame(f);
+                    return document.getElementById('c').toDataURL('image/png').split(',')[1];
+                }""",
+                f_idx,
+            )
+            img = Image.open(io.BytesIO(base64.b64decode(b64))).convert("RGB")
+            if ci in hero_stills:
+                img.save(hero_stills[ci], format="PNG", optimize=True)
+            tiles.append((ci + 1, c["scene"], f_idx, sample_t, img))
+        browser.close()
+
+    if errors:
+        print("JS ERRORS DETECTED:", file=sys.stderr)
+        for e in errors:
+            print("  ", e, file=sys.stderr)
+        sys.exit(1)
+
+    cols, rows = 6, 5
+    tw, th = 360, 640
+    pad = 10
+    sheet = Image.new("RGB", (cols * tw + (cols + 1) * pad, rows * th + (rows + 1) * pad), (26, 29, 46))
+    draw = ImageDraw.Draw(sheet)
+    try:
+        font = ImageFont.truetype(str(REPO_ROOT / "assets/fonts/BeVietnamPro-Bold.ttf"), 17)
+    except Exception:
+        font = ImageFont.load_default()
+
+    for idx, (cid, scene, f_idx, st, img) in enumerate(tiles[: cols * rows]):
+        r, col = divmod(idx, cols)
+        x = pad + col * (tw + pad)
+        y = pad + r * (th + pad)
+        sheet.paste(img.resize((tw, th), Image.Resampling.LANCZOS), (x, y))
+        label = f"#{cid:02d} {scene}"
+        bbox = draw.textbbox((0, 0), label, font=font)
+        lw, lh = bbox[2] - bbox[0], bbox[3] - bbox[1]
+        draw.rounded_rectangle([x + 8, y + 8, x + 22 + lw, y + 18 + lh], radius=5, fill=(26, 29, 46), outline=(255, 209, 102), width=2)
+        draw.text((x + 15, y + 11), label, fill=(255, 240, 184), font=font)
+
+    grid_path = BUILD_DIR / "preview_12h_grid.jpg"
+    sheet.save(grid_path, format="JPEG", quality=92, optimize=True)
+    print(f"[preview] Rendered {len(tiles)} cuts in {time.time() - t0:.2f}s -> {grid_path}")
+    for p in hero_stills.values():
+        print(f"[preview] Full HD still -> {p} ({p.stat().st_size / 1024:.0f} KB)")
+
+
+def render_worker(args):
+    worker_id, start_f, end_f, fps, port, chunk_path = args
+    from playwright.sync_api import sync_playwright
+
+    t0 = time.time()
+    ff_cmd = [
+        "ffmpeg", "-y", "-loglevel", "error",
+        "-f", "image2pipe", "-vcodec", "mjpeg", "-r", str(fps), "-i", "-",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p",
+        str(chunk_path),
+    ]
+    proc = subprocess.Popen(ff_cmd, stdin=subprocess.PIPE)
+
+    with sync_playwright() as pw:
+        browser, context, page, errors = open_stage(pw, port)
+        for f_idx in range(start_f, end_f):
+            b64 = page.evaluate(
+                """(f) => {
+                    window.__renderFrame(f);
+                    return document.getElementById('c').toDataURL('image/jpeg', 0.95).split(',')[1];
+                }""",
+                f_idx,
+            )
+            proc.stdin.write(base64.b64decode(b64))
+            if (f_idx - start_f + 1) % 80 == 0 or f_idx == end_f - 1:
+                done = f_idx - start_f + 1
+                tot = end_f - start_f
+                el = time.time() - t0
+                print(f"[worker {worker_id}] {done}/{tot} frames ({done/el:.1f} fps)", flush=True)
+        browser.close()
+
+    proc.stdin.close()
+    rc = proc.wait()
+    if errors:
+        raise RuntimeError(f"Worker {worker_id} JS errors: {errors}")
+    if rc != 0:
+        raise RuntimeError(f"Worker {worker_id} ffmpeg exited {rc}")
+    return str(chunk_path)
+
+
+def run_full_render(tl: dict, port: int, workers: int):
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    fps = tl["fps"]
+    total_frames = tl["total_frames"]
+
+    workers = max(1, min(workers, total_frames))
+    chunk_size = (total_frames + workers - 1) // workers
+    jobs, chunk_paths = [], []
+    for wi in range(workers):
+        s = wi * chunk_size
+        e = min(total_frames, s + chunk_size)
+        if s >= e:
+            break
+        cp = BUILD_DIR / f"chunk_12h_{wi:02d}.mp4"
+        chunk_paths.append(cp)
+        jobs.append((wi, s, e, fps, port, cp))
+
+    t0 = time.time()
+    print(f"[render] Starting {total_frames} Full HD frames ({tl['width']}x{tl['height']} @ {fps}fps) on {len(jobs)} workers...")
+    with ProcessPoolExecutor(max_workers=len(jobs)) as ex:
+        list(ex.map(render_worker, jobs))
+
+    concat_file = BUILD_DIR / "chunks_12h.txt"
+    concat_file.write_text("\n".join(f"file '{p.resolve()}'" for p in chunk_paths) + "\n")
+
+    mux_cmd = [
+        "ffmpeg", "-y", "-loglevel", "error",
+        "-f", "concat", "-safe", "0", "-i", str(concat_file),
+        "-i", str(AUDIO_PATH),
+        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+        "-movflags", "+faststart", "-shortest",
+        str(OUT_MP4),
+    ]
+    subprocess.run(mux_cmd, check=True)
+    elapsed = time.time() - t0
+    size_mb = OUT_MP4.stat().st_size / (1024 * 1024)
+    print(f"[render] DONE in {elapsed:.1f}s ({total_frames / elapsed:.1f} eff. fps) -> {OUT_MP4} ({size_mb:.2f} MB)")
+
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration,size:stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels", "-of", "default=noprint_wrappers=1", str(OUT_MP4)],
+        capture_output=True, text=True, check=True,
+    )
+    print(probe.stdout.strip())
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--preview", action="store_true")
+    parser.add_argument("--workers", type=int, default=4)
+    args = parser.parse_args()
+
+    tl = json.loads(TIMELINE_PATH.read_text())
+    srv, port = start_static_server(REPO_ROOT)
+    try:
+        if args.preview:
+            run_preview(tl, port)
+        else:
+            run_full_render(tl, port, args.workers)
+    finally:
+        srv.shutdown()
+
+
+if __name__ == "__main__":
+    main()
